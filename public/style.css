@@ -141,7 +141,6 @@ button,input,select{font:inherit;color:inherit}
 .lx-goal.lx-ok .lx-goal-v::after{content:" ✓";color:var(--ok)}
 .lx-goal.lx-off{opacity:.55}
 .lx-goal-n{margin:0;color:var(--muted);font-size:.85rem}
-.lx-goal .lx-safe{margin-top:4px}
 .lx-goal .lx-link{margin-top:2px}
 .lx-x{font-weight:400}
 @media (prefers-reduced-motion:reduce){.lx-bar-f{transition:none}}

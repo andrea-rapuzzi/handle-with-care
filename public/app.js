@@ -308,7 +308,7 @@
     if (tg == null) {
       $('ob-tummy-v').textContent = minTxt(tot);
       bar('ob-tummy-bar', 0, 1, null);
-      $('ob-tummy-n').textContent = "Con la data di nascita (in Dati e accesso, in fondo) arriva un'indicazione per l'età.";
+      $('ob-tummy-n').textContent = '';
       return;
     }
     $('ob-tummy-v').textContent = `${int(tot)} / ${int(tg)} min`;
