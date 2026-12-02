@@ -1,5 +1,5 @@
-// Scarica dal sito online una copia dei dati (eventi, pesate, trofei) in .data/, per provare grafici e calcoli in locale.
-// Solo lettura: sul sito fa il login e tre GET, il foglio Google non viene mai toccato.
+// Scarica dal sito online una copia dei dati (eventi, pesate, trofei, tummy time, impostazioni) in .data/, per provare grafici e calcoli in locale.
+// Solo lettura: sul sito fa il login e qualche GET, il foglio Google non viene mai toccato.
 // Uso: npm run scarica   (chiede indirizzo del sito e password; l'indirizzo viene ricordato in .data/sito.txt)
 // Facoltativi: DIARIO_URL=https://... e DIARIO_PASSWORD_ONLINE=... per non doverli scrivere.
 const fs = require('fs');
@@ -33,11 +33,12 @@ async function main() {
     if (!r.ok) throw new Error(`${p}: errore ${r.status}`);
     return r.json();
   };
-  const [eventi, pesi, trofei] = await Promise.all([get('/api/events'), get('/api/pesi'), get('/api/trofei')]);
+  const [eventi, pesi, trofei, tummy, imp] = await Promise.all([get('/api/events'), get('/api/pesi'), get('/api/trofei'), get('/api/tummy'), get('/api/impostazioni')]);
+  const impostazioni = Object.entries(imp).map(([id, v]) => ({ id, v }));
 
   // I file attuali vanno in una copia di riserva, poi vengono sostituiti
   fs.mkdirSync(DIR, { recursive: true });
-  const file = { 'eventi.json': eventi, 'pesi.json': pesi, 'trofei.json': trofei };
+  const file = { 'eventi.json': eventi, 'pesi.json': pesi, 'trofei.json': trofei, 'tummy.json': tummy, 'impostazioni.json': impostazioni };
   const esistenti = Object.keys(file).filter(f => fs.existsSync(path.join(DIR, f)));
   if (esistenti.length) {
     const bk = path.join(DIR, 'backup-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-'));
@@ -47,7 +48,7 @@ async function main() {
   }
   for (const [f, list] of Object.entries(file)) fs.writeFileSync(path.join(DIR, f), JSON.stringify(Object.fromEntries(list.map(x => [x.id, x])), null, 1));
   fs.writeFileSync(SITO, url + '\n');
-  console.log(`Scaricati ${eventi.length} eventi, ${pesi.length} pesate, ${trofei.length} trofei da ${url}.`);
+  console.log(`Scaricati ${eventi.length} eventi, ${pesi.length} pesate, ${trofei.length} trofei, ${tummy.length} sessioni di tummy time da ${url}.`);
   console.log('Riavvia npm run dev (o ricarica la pagina) per vederli.');
 }
 

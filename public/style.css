@@ -1,6 +1,6 @@
 :root{
   --bg:#faf9f6;--panel:#fff;--fg:#1f1e1b;--muted:#6b6a64;--line:#e6e3dc;--grid:#ece9e2;--pop:#fff;
-  --c0:#1597cf;--c1:#e8399e;--c2:#8a6fc0;--c3:#f5bd0c;--c4:#8b5e3c;--c5:#5f8f00;
+  --c0:#1597cf;--c1:#e8399e;--c2:#8a6fc0;--c3:#f5bd0c;--c4:#8b5e3c;--c5:#5f8f00;--c6:#ef7a2c;
   --ok:#2f7d4f;
   --radius:16px;
   /* palette giocosa, presa dall'immagine dell'icona */
@@ -10,7 +10,7 @@
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#171715;--panel:#201f1d;--fg:#f1efe9;--muted:#9a978d;--line:#34322e;--grid:#2b2a27;--pop:#2a2927;
-    --c0:#4cc0ee;--c1:#f06bb8;--c2:#a791d8;--c3:#f5c83a;--c4:#b98562;--c5:#a8d41c;--ok:#6cc28e;
+    --c0:#4cc0ee;--c1:#f06bb8;--c2:#a791d8;--c3:#f5c83a;--c4:#b98562;--c5:#a8d41c;--c6:#ff9a55;--ok:#6cc28e;
     --sky:#4cc0ee;--accent:#4cc0ee;--on-accent:#06283a}
 }
 *{box-sizing:border-box}
@@ -85,7 +85,9 @@ button,input,select{font:inherit;color:inherit}
 [data-c="pann"]{--t:#fff3c8;--a:#f5bd0c;--e:#ecd27a;--pi:#3a2a00;--s:#f5bd0c;--si:#2b2000}
 [data-c="altro"]{--t:#fde3f2;--a:#e8399e;--e:#f2acd5;--pi:#fff;--s:#c2207f;--si:#fff}
 [data-c="peso"]{--t:#eef9cf;--a:#a8d41c;--e:#cde48a;--pi:#243000;--s:#9ccb12;--si:#1e2800}
+[data-c="tummy"]{--t:#ffeddf;--a:#ef7a2c;--e:#f6c39c;--pi:#fff;--s:#c2560f;--si:#fff}
 @media (prefers-color-scheme:dark){
+  [data-c="tummy"]{--t:#47280f;--e:#9a5420;--s:#ff9a55;--si:#3a1600}
   [data-c="pop"]{--t:#123a4c;--e:#1d6f93;--s:#4cc0ee;--si:#06283a}
   [data-c="pann"]{--t:#43360b;--e:#8a6d10}
   [data-c="altro"]{--t:#45173a;--e:#9a2f72;--s:#f06bb8;--si:#3a0024}
@@ -102,6 +104,33 @@ button,input,select{font:inherit;color:inherit}
 .lx-act-s{min-height:0;gap:2px;padding:12px 14px 12px 16px}
 .lx-act-s b{font-size:1.15rem;min-height:30px;padding-right:34px}
 .lx-act-s .lx-plus{top:12px;right:12px;width:30px;height:30px;font-size:1.25rem}
+.lx-act-w{grid-column:1/-1}
+.lx-act-w .lx-plus{font-size:.8rem;padding-left:2px}
+/* Fase 1: le funzioni della fase 2 (tummy time) restano nascoste */
+#app:not(.lx-f2) [data-f2]{display:none!important}
+
+/* Timer del tummy time */
+.lx-timer{margin-top:16px;background:var(--t);border:2px solid var(--e);box-shadow:0 4px 0 var(--e);text-align:center}
+.lx-timer:not([hidden]){animation:lx-up 220ms var(--ease-out)}
+@keyframes lx-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.lx-timer-k{margin:0;font-size:.9rem;font-weight:600}
+.lx-timer-time{display:block;margin:6px 0 12px;font-family:var(--round);font-weight:800;font-size:3.4rem;line-height:1;color:var(--s)}
+.lx-timer-btns{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+.lx-timer .lx-btn{border-color:var(--e);background:var(--panel)}
+.lx-timer .lx-primary{background:var(--s);color:var(--si);border-color:var(--s)}
+.lx-timer .lx-in{background:var(--panel);border-color:var(--e)}
+.lx-timer .lx-chips{justify-content:center}
+.lx-timer .lx-chip{border-color:var(--e)}
+.lx-timer .lx-chip.lx-on{background:var(--s);color:var(--si);border-color:var(--s)}
+.lx-timer .lx-lab{text-align:left}
+.lx-timer .lx-note{text-align:left;margin:8px 0 14px}
+.lx-timer #tt-fatto{width:100%}
+.lx-link{display:inline-block;margin-top:10px;padding:6px 0;border:0;background:none;color:var(--muted);font-size:.85rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lx-timer .lx-link{color:var(--fg);opacity:.7}
+.lx-safe{margin:12px 0 0;font-size:.8rem;color:var(--muted)}
+.lx-timer .lx-safe{color:var(--fg);opacity:.75}
+@media (prefers-reduced-motion:reduce){.lx-timer:not([hidden]){animation:lx-fade 200ms ease}}
+@keyframes lx-fade{from{opacity:0}}
 
 .lx-goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:18px 24px}
 .lx-goal-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -112,6 +141,9 @@ button,input,select{font:inherit;color:inherit}
 .lx-goal.lx-ok .lx-goal-v::after{content:" ✓";color:var(--ok)}
 .lx-goal.lx-off{opacity:.55}
 .lx-goal-n{margin:0;color:var(--muted);font-size:.85rem}
+.lx-goal .lx-safe{margin-top:4px}
+.lx-goal .lx-link{margin-top:2px}
+.lx-x{font-weight:400}
 @media (prefers-reduced-motion:reduce){.lx-bar-f{transition:none}}
 
 .lx-list{padding:4px 16px}
@@ -191,6 +223,20 @@ button,input,select{font:inherit;color:inherit}
 .lx-toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,20px);padding:10px 18px;border-radius:999px;background:var(--fg);color:var(--bg);font-size:.9rem;opacity:0;pointer-events:none;transition:opacity 200ms var(--ease-out),transform 200ms var(--ease-out);z-index:5}
 .lx-toast.lx-on{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){.lx-toast{transition:opacity 200ms ease}.lx-act,.lx-dlg.lx-anim,.lx-chip,.lx-primary,.lx-tabs.lx-ready .lx-tab-pill{transition:none}.lx-act:active,.lx-primary:active,.lx-chip:active{transform:none}}
+
+/* --- Crescita e fase (in fondo alla Dashboard) --- */
+.lx-fase{display:flex;flex-direction:column;gap:6px}
+.lx-eta{font-family:var(--round);font-weight:800;font-size:1.3rem}
+.lx-eta-bar{margin:10px 0 2px}
+.lx-eta-lab{position:relative;height:1.2rem;font-size:.75rem;color:var(--muted)}
+.lx-eta-lab span{position:absolute;top:0}
+.lx-eta-lab span:first-child{left:0}.lx-eta-lab span:last-child{right:0}
+.lx-eta-lab #eta-1m{left:16.6%;transform:translateX(-50%)}
+.lx-fasi{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0}
+.lx-fasi p{margin:0;font-size:.85rem;color:var(--muted)}
+.lx-fasi b{display:block;color:var(--fg)}
+.lx-fase .lx-note{margin:4px 0 0}
+.lx-fase .lx-link{align-self:flex-start;margin-top:0}
 
 /* --- Trofei --- */
 .lx-tro-sum{display:flex;align-items:center;gap:14px;background:var(--pop)}

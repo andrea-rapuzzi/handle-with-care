@@ -12,8 +12,9 @@ delete process.env.GOOGLE_SERVICE_ACCOUNT_JSON; delete process.env.GOOGLE_SHEET_
 const Calcs = require('../public/calcs.js');
 const E = require('../lib/events');
 const P = require('../lib/pesi');
+const TM = require('../lib/tummy');
 const crypto = require('crypto');
-const { sheetsStore, pesiStore, trofeiStore } = require('../lib/sheets');
+const { sheetsStore, pesiStore, tummyStore, impostazioniStore, trofeiStore } = require('../lib/sheets');
 const { fakeGoogle } = require('./fake-google');
 const { start } = require('../dev-server');
 const seed = fs.readFileSync(path.join(__dirname, '..', 'data', 'log-iniziale.csv'), 'utf8');
@@ -79,7 +80,7 @@ const ok = (name) => { n++; console.log('  ok  ' + name); };
   ok('peso: tendenza in grammi al giorno sulle pesate degli ultimi 14 giorni');
 
   // --- trofei ---
-  assert.strictEqual(Calcs.TROFEI.length, 50); assert.strictEqual(new Set(Calcs.TROFEI.map(t => t.id)).size, 50);
+  assert.strictEqual(Calcs.TROFEI.length, 58); assert.strictEqual(new Set(Calcs.TROFEI.map(t => t.id)).size, 58);
   Calcs.TROFEI.forEach(t => assert.ok(t.nome && t.desc && t.n > 0 && Calcs.CATEGORIE.some(c => c.id === t.cat), t.id));
   const tro = (log, pesi) => Object.fromEntries(Calcs.trofei(Calcs.fromEvents(log), pesi).map(t => [t.id, t]));
   assert.ok(Object.values(tro([], [])).every(t => !t.ok && t.v === 0));
@@ -97,7 +98,36 @@ const ok = (name) => { n++; console.log('  ok  ' + name); };
   assert.ok(tro(sette, []).idrat.ok && tro(sette, []).g7.ok);
   assert.ok(!tro(sette.filter(e => !(e.data === '2026-11-04' && e.ora === '00:00')), []).idrat.ok); // un giorno con 5 pipì interrompe la serie
   assert.strictEqual(tro([pp('2026-11-01', '20:00', 'Materno'), pp('2026-11-02', '20:00', 'Materno')], []).gap5.v, 0); // oltre 12 ore non è una nottata
-  ok('trofei: 50 definiti, contatori e date di sblocco');
+  const tm = (data, ora, secondi, reazione) => ({ data, ora, secondi, reazione: reazione || '' });
+  const t2 = Object.fromEntries(Calcs.trofei([], [], [tm('2026-11-01', '10:00', 200), tm('2026-11-01', '15:00', 410, 'sereno'), tm('2026-11-02', '09:00', 60)]).map(t => [t.id, t]));
+  assert.ok(t2.tt1.ok && t2.ttFila5.ok && t2.ttDay10.ok && !t2.ttDay30.ok);
+  assert.strictEqual(t2.tt1.data, '2026-11-01'); assert.strictEqual(t2.ttDay10.v, 10); assert.strictEqual(t2.ttDay30.v, 10); // 610 s = 10 minuti interi
+  assert.strictEqual(t2.ttSet.v, 2); assert.strictEqual(t2.ttZen.v, 1); assert.strictEqual(t2.ttOre10.v, 11);
+  assert.strictEqual(t2.g7.v, 2); // i giorni con solo tummy time contano come giorni di diario
+  const sett = Array.from({ length: 7 }, (_, d) => tm(`2026-11-${pad2(d + 1)}`, '10:00', 60));
+  assert.ok(tro([], []).ttSet.v === 0 && Calcs.trofei([], [], sett).find(t => t.id === 'ttSet').ok);
+  assert.ok(!Calcs.trofei([], [], sett.filter((_, i) => i !== 3)).find(t => t.id === 'ttSet').ok);
+  ok('trofei: 58 definiti, contatori e date di sblocco, anche del tummy time');
+
+  // --- età, fase e tummy time ---
+  assert.strictEqual(Calcs.mesi('2026-10-15', '2026-11-14'), 0); assert.strictEqual(Calcs.mesi('2026-10-15', '2026-11-15'), 1);
+  assert.strictEqual(Calcs.mesi('2026-01-31', '2026-02-27'), 0); assert.strictEqual(Calcs.mesi('2026-01-31', '2026-02-28'), 1); // mese corto
+  assert.strictEqual(Calcs.mesi('2026-12-05', '2026-12-02'), null); assert.strictEqual(Calcs.mesi('', '2026-12-02'), null);
+  assert.strictEqual(Calcs.compie('2026-01-31', 1), '2026-02-28'); assert.strictEqual(Calcs.compie('2026-11-30', 3), '2027-02-28');
+  assert.strictEqual(Calcs.fase({ nascita: '2026-11-10' }, '2026-12-02'), 1); assert.strictEqual(Calcs.fase({ nascita: '2026-11-02' }, '2026-12-02'), 2);
+  assert.strictEqual(Calcs.fase({ nascita: '2026-08-01', fase: '1' }, '2026-12-02'), 1); assert.strictEqual(Calcs.fase({ nascita: '', fase: '2' }, '2026-12-02'), 2);
+  assert.strictEqual(Calcs.fase(null, '2026-12-02'), 1);
+  assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 6, 9].map(Calcs.targetTummy), [10, 10, 20, 30, 40, 50, 60, 60]); assert.strictEqual(Calcs.targetTummy(null), null);
+  const tg = Calcs.tummyGiorni([tm('2026-11-28', '10:00', 600), tm('2026-11-30', '10:00', 300), tm('2026-11-30', '18:00', 300), tm('2026-12-02', '09:00', 90)], '2026-12-02', 7);
+  assert.strictEqual(tg.giorni.length, 7); assert.strictEqual(tg.giorni[0].data, '2026-11-26'); assert.strictEqual(tg.oggi, 1.5);
+  assert.strictEqual(tg.giorni_media, 4); assert.strictEqual(tg.media, 5); // dal 28/11 al 1/12: 10 + 0 + 10 + 0, oggi escluso
+  assert.strictEqual(Calcs.tummyGiorni([], '2026-12-02').media, null);
+  assert.ok(TM.clean({ data: '2026-12-02', ora: '10:00', secondi: 0 }).error); assert.ok(TM.clean({ data: '2026-12-02', ora: '10:00', secondi: 7201 }).error);
+  assert.ok(TM.clean({ data: '2026-12-02', ora: '10:00', secondi: 60, reazione: 'felice' }).error);
+  assert.deepStrictEqual(TM.clean({ data: '2026-12-02', ora: '10:00', secondi: '95', reazione: 'stanco', nota: ' testa a destra ' }).t, { data: '2026-12-02', ora: '10:00', secondi: 95, reazione: 'stanco', nota: 'testa a destra' });
+  assert.ok(TM.cleanImpostazioni({ nascita: '2027-01-01' }, '2026-12-03').error); assert.ok(TM.cleanImpostazioni({ fase: '3' }).error); assert.ok(TM.cleanImpostazioni({}).error);
+  assert.deepStrictEqual(TM.cleanImpostazioni({ nascita: '', fase: 2 }).s, { nascita: '', fase: '2' });
+  ok('età in mesi compiuti, fase automatica o scelta, target e media del tummy time, validazione');
 
   // --- totali e record ---
   const rl = Calcs.fromEvents([pp('2026-11-01', '22:00', 'Materno'), pp('2026-11-01', '22:40', 'Artificiale', 120), pp('2026-11-02', '04:30', 'Artificiale', 90),
@@ -127,6 +157,7 @@ const ok = (name) => { n++; console.log('  ok  ' + name); };
   assert.strictEqual((await req('/api/import', 'POST', { csv: seed })).s, 401);
   assert.strictEqual((await req('/api/events', 'POST', { data: '2026-11-15', ora: '10:00', evento: 'Pannolino' })).s, 401);
   assert.strictEqual((await req('/api/pesi')).s, 401);
+  assert.strictEqual((await req('/api/tummy')).s, 401); assert.strictEqual((await req('/api/impostazioni')).s, 401);
   assert.strictEqual((await req('/api/pesi', 'POST', { data: '2026-11-15', ora: '10:00', grammi: 3450 })).s, 401);
   assert.strictEqual((await req('/data/log-iniziale.csv')).s, 404);
   assert.strictEqual((await req('/../lib/auth.js')).s, 404);
@@ -177,6 +208,21 @@ const ok = (name) => { n++; console.log('  ok  ' + name); };
   assert.strictEqual((await req('/api/trofei', 'POST', { trofei: [{ id: 'l1', data: '2026-02-30' }] })).s, 400);
   assert.strictEqual((await req('/api/trofei', 'POST', {})).s, 400);
   ok('trofei: registrati una volta sola, id e date controllati');
+
+  assert.strictEqual((await req('/api/tummy')).s, 200); assert.deepStrictEqual((await req('/api/tummy')).j, []);
+  const s1 = await req('/api/tummy', 'POST', { data: '2026-12-02', ora: '10:00', secondi: 250 });
+  assert.strictEqual(s1.s, 201); assert.strictEqual(s1.j.reazione, '');
+  assert.strictEqual((await req('/api/tummy', 'POST', { data: '2026-12-02', ora: '10:00', secondi: 9000 })).s, 400);
+  const s2 = await req('/api/tummy?id=' + s1.j.id, 'PUT', { data: '2026-12-02', ora: '10:00', secondi: 240, reazione: 'protesta', nota: 'testa a destra' });
+  assert.strictEqual(s2.s, 200); assert.strictEqual(s2.j.creato, s1.j.creato);
+  assert.deepStrictEqual((await req('/api/tummy')).j.map(t => [t.secondi, t.reazione]), [[240, 'protesta']]);
+  assert.strictEqual((await req('/api/tummy?id=nessuno', 'PUT', { data: '2026-12-02', ora: '10:00', secondi: 60 })).s, 404);
+  assert.strictEqual((await req('/api/tummy?id=' + s1.j.id, 'DELETE')).s, 200); assert.deepStrictEqual((await req('/api/tummy')).j, []);
+  assert.deepStrictEqual((await req('/api/impostazioni')).j, { nascita: '', fase: '' });
+  assert.deepStrictEqual((await req('/api/impostazioni', 'PUT', { nascita: '2026-10-20' })).j, { nascita: '2026-10-20', fase: '' });
+  assert.deepStrictEqual((await req('/api/impostazioni', 'PUT', { fase: '1' })).j, { nascita: '2026-10-20', fase: '1' });
+  assert.strictEqual((await req('/api/impostazioni', 'PUT', { nascita: '2099-01-01' })).s, 400);
+  ok('tummy time e impostazioni: salvati, corretti, eliminati; date e durate controllate');
 
   const i1 = await req('/api/import', 'POST', { csv: seed });
   assert.strictEqual(i1.s, 200); assert.strictEqual(i1.j.totale, evs.length + 1);
@@ -285,6 +331,27 @@ const ok = (name) => { n++; console.log('  ok  ' + name); };
   assert.strictEqual(JSON.stringify(G.state.grid), logPrima);
   ok('foglio: scheda Trofei creata al primo uso, righe aggiunte in un colpo e rilette');
 
+  const opt = { creds: { client_email: email, private_key: privateKey }, sheetId: 'FOGLIO', apiBase: G.url, tokenUrl: G.url + '/token' };
+  const Tu = tummyStore(opt);
+  assert.deepStrictEqual(await Tu.list(), []);
+  const TU = G.state.extra.Tummy; assert.deepStrictEqual(TU.grid[0].slice(0, 6), ['Data', 'Ora', 'Durata (min)', 'Reazione', 'Note', 'ID']);
+  const ses = Object.assign(TM.clean({ data: '2026-12-02', ora: '10:05', secondi: 125, reazione: 'sereno', nota: '=testa a destra' }).t, { id: 's1' });
+  await Tu.add(ses);
+  assert.deepStrictEqual(TU.grid[1].slice(0, 6), [ser('2026-12-02'), frac('10:05'), 2.08, 'sereno', '=testa a destra', 's1']);
+  assert.deepStrictEqual((await Tu.list())[0], ses); // 2,08 minuti tornano 125 secondi
+  TU.grid.push(['2/12/2026', '18:30', '7,5', 'Stanco', '', '', '', '', '', '', '', '']); // scritta a mano
+  let tl = await Tu.list(); assert.strictEqual(tl.length, 2); assert.deepStrictEqual([tl[1].secondi, tl[1].reazione, tl[1].ora], [450, 'stanco', '18:30']); assert.ok(TU.grid[2][5]);
+  await Tu.put(Object.assign({}, ses, { secondi: 180 })); assert.strictEqual(TU.grid[1][2], 3);
+  assert.strictEqual(await Tu.del('s1'), true); assert.strictEqual((await Tu.list()).length, 1);
+  const Im = impostazioniStore(opt);
+  assert.deepStrictEqual(await Im.get(), { nascita: '', fase: '' });
+  await Im.set({ nascita: '2026-10-20' }); await Im.set({ fase: '2' }); await Im.set({ nascita: '2026-10-21' });
+  const IM = G.state.extra.Impostazioni; assert.strictEqual(IM.grid.filter(r => r[0] === 'nascita').length, 1); assert.strictEqual(IM.grid[1][1], ser('2026-10-21'));
+  assert.deepStrictEqual(await Im.get(), { nascita: '2026-10-21', fase: '2' });
+  await Im.set({ fase: '' }); assert.deepStrictEqual(await Im.get(), { nascita: '2026-10-21', fase: '' });
+  assert.strictEqual(JSON.stringify(G.state.grid), logPrima);
+  ok('foglio: schede Tummy e Impostazioni create al primo uso, durate in minuti rilette in secondi, scheda Log intatta');
+
   G.state.writable = false; g[1][8] = '';
   await assert.rejects(Sh.list(), e => e.code === 'NO_STORE' && /Editor/.test(e.message));
   await assert.rejects(mk({ sheetId: 'ALTRO' }).list(), e => e.code === 'NO_STORE' && /GOOGLE_SHEET_ID/.test(e.message));
@@ -316,6 +383,8 @@ const ok = (name) => { n++; console.log('  ok  ' + name); };
   const npz = await ev('/api/pesi', 'POST', { data: '2026-11-17', ora: '08:20', grammi: 3500 });
   assert.strictEqual(npz.statusCode, 201); assert.ok(JSON.parse((await ev('/api/pesi')).body).some(x => x.grammi === 3500));
   assert.strictEqual((await ev('/api/trofei')).statusCode, 200);
+  assert.strictEqual((await ev('/api/tummy', 'POST', { data: '2026-11-17', ora: '09:00', secondi: 120 })).statusCode, 201);
+  assert.strictEqual((await ev('/api/impostazioni')).statusCode, 200);
   Object.entries(SEC).forEach(([k, v]) => assert.strictEqual(np.headers[k], v));
   const toml = fs.readFileSync(path.join(__dirname, '..', 'netlify.toml'), 'utf8');
   Object.entries(SEC).forEach(([k, v]) => assert.ok(toml.includes(`${k} = "${v}"`), 'netlify.toml: manca ' + k));

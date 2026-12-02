@@ -1,5 +1,5 @@
 (function () {
-  const COLORS = [0, 1, 2, 3, 4, 5].map(i => `var(--c${i})`);
+  const COLORS = [0, 1, 2, 3, 4, 5, 6].map(i => `var(--c${i})`);
   const C = i => COLORS[i % COLORS.length];
   const fmtD = (opts, s) => new Intl.DateTimeFormat('it', Object.assign({ timeZone: 'UTC' }, opts)).format(new Date(s + 'T00:00:00Z'));
   const dayShort = s => fmtD({ weekday: 'short', day: 'numeric' }, s);
@@ -11,8 +11,10 @@
   const n3 = new Intl.NumberFormat('it', { maximumFractionDigits: 3 });
   const kg = g => n3.format(g / 1000) + ' kg';
   const MET = { poppate: { label: 'poppate', c: 0, k: 'pop' }, ml: { label: 'ml', c: 0, k: 'pop' }, pipi: { label: 'pipì', c: 3, k: 'pann' }, cacca: { label: 'cacca', c: 4, k: 'pann' } };
-  const state = { metric: 'ml', data: null, pesi: [], trofei: [], registrati: null, openDays: new Set(), shown: 3, tab: 'registra', editing: null, group: null };
+  const state = { metric: 'ml', data: null, pesi: [], tummy: [], imp: null, fase: 1, trofei: [], registrati: null, openDays: new Set(), shown: 3, tab: 'registra', editing: null, group: null };
   const $ = id => document.getElementById(id);
+  // fase dell'ultima visita, per non far comparire e sparire il tummy time al primo caricamento
+  try { if (localStorage.getItem('diario-fase') === '2') { state.fase = 2; $('app').classList.add('lx-f2'); } } catch (e) { /* va bene lo stesso */ }
 
   function axisText(g, x, y, txt, anchor) {
     return g.append('text').attr('x', x).attr('y', y).attr('text-anchor', anchor || 'middle').attr('font-size', 11).attr('fill', 'var(--muted)').text(txt);
@@ -35,7 +37,7 @@
     const x = d3.scaleBand().domain(keys).range([m.l, w - m.r]).padding(o.pad || .3);
     const val = (r, k) => +r[k];
     const tot = r => o.series.reduce((s, k) => s + val(r, k.key), 0);
-    const max = o.stacked ? d3.max(o.rows, tot) : d3.max(o.rows, r => d3.max(o.series, k => val(r, k.key)));
+    const max = Math.max(o.stacked ? d3.max(o.rows, tot) : d3.max(o.rows, r => d3.max(o.series, k => val(r, k.key))), o.target || 0);
     const y = d3.scaleLinear().domain([0, max || 1]).nice().range([h - m.b, m.t]);
     const gg = svg.append('g');
     y.ticks(4).forEach(tk => { gg.append('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', y(tk)).attr('y2', y(tk)).attr('stroke', 'var(--grid)'); axisText(gg, m.l - 6, y(tk) + 4, int(tk), 'end'); });
@@ -52,6 +54,9 @@
         o.series.forEach(s => { const v = val(r, s.key); bars.append('rect').attr('x', x1(s.key)).attr('width', x1.bandwidth()).attr('y', y(v)).attr('height', Math.max(0, y(0) - y(v))).attr('rx', 2).attr('fill', C(s.c)); if (o.totals && v > 0) axisText(bars, x1(s.key) + x1.bandwidth() / 2, y(v) - 4, int(v)); });
       }
     });
+    // riferimento tratteggiato e sottile, sopra le barre: nessun colore diverso per chi ci sta sotto
+    if (o.target) svg.append('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', y(o.target)).attr('y2', y(o.target))
+      .attr('stroke', 'var(--fg)').attr('stroke-opacity', .45).attr('stroke-width', 1.5).attr('stroke-dasharray', '5 5').attr('pointer-events', 'none');
     const t = mkTip(el), hit = svg.append('g');
     o.rows.forEach(r => {
       const k = String(r[o.key]);
@@ -177,8 +182,19 @@
   }
 
   // ---------- descrizione di un evento ----------
+  const REAZ = { sereno: '😊 sereno', protesta: '😤 protesta', stanco: '😴 stanco' };
+  function durata(sec) {
+    sec = Math.round(sec);
+    if (sec < 60) return `${sec} s`;
+    const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+    return h ? `${h} h ${m} min` : s ? `${m} min ${s} s` : `${m} min`;
+  }
+  const minTxt = v => `${int(v)} min`;
+  const isTummy = e => e.secondi != null && !e.evento;
+  const apiOf = e => e.grammi ? '/api/pesi' : isTummy(e) ? '/api/tummy' : '/api/events';
   function descr(e) {
     if (e.grammi) return 'Peso: ' + kg(e.grammi);
+    if (isTummy(e)) return 'Tummy time: ' + [durata(e.secondi), REAZ[e.reazione] || ''].filter(Boolean).join(', ');
     if (e.evento === 'Pannolino') {
       const p = [];
       if (e.pipi > 0) p.push(e.pipi > 1 ? `pipì ×${e.pipi}` : 'pipì');
@@ -203,13 +219,13 @@
     $('last-pannolino').textContent = ln ? `${fa(now.ts - ln.ts)} · ${ln.ora}, ${breve(ln)}` : 'nessuno registrato';
 
     const u = D && D.ultimo && D.ultimo.data === now.data ? D.ultimo : { poppate: 0, ml_totali: 0, pipi: 0, cacca: 0 };
-    bind('u-data', dayLong(now.data)); bind('u-poppate', int(u.poppate)); bind('u-ml', int(u.ml_totali)); bind('u-pipi', int(u.pipi)); bind('u-cacca', int(u.cacca));
     const pe = state.pesi[state.pesi.length - 1];
     $('last-peso').textContent = pe ? `${kg(pe.grammi)} · ${pe.data === now.data ? 'oggi' : dayShort(pe.data)}` : 'da registrare';
     renderObiettivi(u, pe, now);
+    renderTummyOggi(now);
 
     const list = $('list'); list.replaceChildren();
-    const all = log.concat(state.pesi).sort((a, b) => a.ts - b.ts);
+    const all = log.concat(state.pesi, state.fase === 2 ? state.tummy : []).sort((a, b) => a.ts - b.ts);
     if (!all.length) { const p = document.createElement('p'); p.className = 'lx-fail'; p.textContent = 'Ancora nessuna registrazione.'; list.append(p); $('more').hidden = true; return; }
     // si mostrano giorni interi: i primi state.shown giorni, i più recenti
     const days = Array.from(new Set(all.map(e => e.data))).sort().reverse(), keep = new Set(days.slice(0, state.shown));
@@ -234,7 +250,7 @@
       const t = document.createElement('span'); t.className = 'lx-ev-t'; t.textContent = descr(e);
       b.append(h, t);
       if (e.nota) { const n = document.createElement('span'); n.className = 'lx-ev-n'; n.textContent = e.nota; b.append(n); }
-      b.addEventListener('click', () => openForm(e.grammi ? 'Peso' : e.evento, e));
+      b.addEventListener('click', () => openForm(e.grammi ? 'Peso' : isTummy(e) ? 'Tummy' : e.evento, e));
       box.append(b);
     });
     $('more').hidden = days.length <= state.shown;
@@ -249,7 +265,10 @@
   }
   function renderObiettivi(u, pe, now) {
     const ob = (pe && Calcs.obiettivi(pe.grammi)) || { pipi_min: Calcs.PIPI_MIN };
-    const ml = +u.ml_totali, pipi = +u.pipi;
+    const ml = +u.ml_totali, pipi = +u.pipi, pop = +u.poppate, cacca = +u.cacca;
+    // poppate e cacche di oggi: stavano nei riquadri "Oggi", ora accanto alle barre
+    $('ob-latte-x').textContent = ` · ${int(pop)} ${pop === 1 ? 'poppata' : 'poppate'}`;
+    $('ob-pipi-x').textContent = ` · ${int(cacca)} ${cacca === 1 ? 'cacca' : 'cacche'}`;
     const L = $('ob-latte');
     L.classList.toggle('lx-off', !pe);
     if (pe) {
@@ -276,10 +295,79 @@
     $('ob-pipi-n').textContent = pipi >= min ? 'Obiettivo raggiunto.' : `Ne ${min - pipi === 1 ? 'manca 1' : `mancano ${int(min - pipi)}`} per arrivare ad almeno ${int(min)} al giorno.`;
   }
 
+  // Tummy time di oggi rispetto all'indicazione per l'età. Tono neutro: nessun colore d'allarme sotto il target.
+  const etaMesi = now => Calcs.mesi(state.imp && state.imp.nascita, now.data);
+  function renderTummyOggi(now) {
+    const G = Calcs.tummyGiorni(state.tummy, now.data, 1), fatti = G.oggi, m = etaMesi(now), tg = Calcs.targetTummy(m);
+    const corso = crono.secondi() / 60, tot = fatti + corso;
+    $('last-tummy').textContent = crono.attivo() ? (crono.inPausa() ? 'in pausa' : 'in corso') + ' · tocca per vederlo'
+      : fatti > 0 ? `oggi ${durata(fatti * 60)} · tocca per far partire il timer` : 'tocca per far partire il timer';
+    const T = $('ob-tummy');
+    T.style.setProperty('--bar', 'var(--c6)');
+    T.classList.toggle('lx-ok', tg != null && tot >= tg);
+    if (tg == null) {
+      $('ob-tummy-v').textContent = minTxt(tot);
+      bar('ob-tummy-bar', 0, 1, null);
+      $('ob-tummy-n').textContent = "Con la data di nascita (in Dati e accesso, in fondo) arriva un'indicazione per l'età.";
+      return;
+    }
+    $('ob-tummy-v').textContent = `${int(tot)} / ${int(tg)} min`;
+    bar('ob-tummy-bar', tot, tg, null);
+    const per = m < 1 ? 'il primo mese' : m >= 6 ? 'dai 6 mesi' : `${m === 1 ? '1 mese' : m + ' mesi'}`;
+    $('ob-tummy-n').textContent = tot >= tg ? 'Fatto per oggi. Ogni minuto in più è un regalo, non un dovere.'
+      : `Indicazione per ${per}: circa ${int(tg)} minuti al giorno, anche a piccole dosi. Un riferimento, non un obbligo.`;
+  }
+
+  // Fase: classe sull'app (gli elementi data-f2 compaiono solo in fase 2) e riquadro Crescita in Dashboard
+  function applicaFase(f) {
+    state.fase = f;
+    $('app').classList.toggle('lx-f2', f === 2);
+    try { localStorage.setItem('diario-fase', String(f)); } catch (e) { /* va bene lo stesso */ }
+  }
+  function etaTesto(nascita, oggi) {
+    const m = Calcs.mesi(nascita, oggi);
+    if (m == null) return null;
+    const g = Math.round((Date.parse(oggi) - Date.parse(Calcs.compie(nascita, m))) / 86400000);
+    const ms = m === 0 ? '' : m === 1 ? '1 mese' : `${m} mesi`, gs = g === 0 ? '' : g === 1 ? '1 giorno' : `${g} giorni`;
+    return 'Ha ' + (ms && gs ? `${ms} e ${gs}` : ms || gs || 'appena un giorno');
+  }
+  function renderFase() {
+    const now = adesso(), imp = state.imp || { nascita: '', fase: '' }, n = imp.nascita;
+    const auto = Calcs.fase({ nascita: n }, now.data), scelta = imp.fase;
+    document.querySelectorAll('.lx-chip[data-fase]').forEach(b => { const on = b.dataset.fase === scelta; b.classList.toggle('lx-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    const eta = n ? etaTesto(n, now.data) : null;
+    $('eta').textContent = eta ? `${eta} · Fase ${state.fase}` : `Fase ${state.fase}`;
+    $('fase-nascita').hidden = !!n;
+    const B = $('eta-bar'); B.style.setProperty('--bar', 'var(--sky)');
+    if (n && eta) {
+      const d = s => Date.parse(s + 'T00:00:00Z'), t0 = d(n), t6 = d(Calcs.compie(n, 6)), t1 = d(Calcs.compie(n, 1));
+      bar('eta-bar', Math.min(d(now.data), t6) - t0, t6 - t0, t1 - t0);
+      $('eta-1m').style.left = (t1 - t0) / (t6 - t0) * 100 + '%';
+    } else bar('eta-bar', 0, 1, null);
+    $('fase-n').textContent = !n ? "Senza data di nascita l'app resta in fase 1, a meno di sceglierla qui."
+      : scelta ? `Scelta a mano, vale per tutti i telefoni. In automatico sarebbe la fase ${auto}.`
+        : auto === 2 ? 'Automatica: la fase 2 è arrivata con il primo mese.' : `Automatica: la fase 2 arriva da sola il ${dayLong(Calcs.compie(n, 1))}, al primo mese.`;
+    if (document.activeElement !== $('nascita')) $('nascita').value = n;
+  }
+  document.querySelectorAll('.lx-chip[data-fase]').forEach(b => b.addEventListener('click', async () => {
+    try { state.imp = await call('/api/impostazioni', 'PUT', { fase: b.dataset.fase }); applicaFase(Calcs.fase(state.imp, adesso().data)); render(); toast('Fase salvata'); }
+    catch (x) { toast(x.message); }
+  }));
+  $('fase-nascita').addEventListener('click', () => { $('dati').open = true; $('nascita').focus(); $('nascita').scrollIntoView({ block: 'center' }); });
+  $('nascita-go').addEventListener('click', async () => {
+    const msg = $('nascita-msg');
+    try {
+      state.imp = await call('/api/impostazioni', 'PUT', { nascita: $('nascita').value });
+      msg.textContent = state.imp.nascita ? `Salvata: ${dayLong(state.imp.nascita)}.` : 'Data tolta.';
+      applicaFase(Calcs.fase(state.imp, adesso().data)); render();
+    } catch (x) { msg.textContent = x.message; }
+  });
+
   // ---------- scheda Dashboard ----------
   const GIORNI = 14, GIORNI_MAPPA = 7;
   function renderDash() {
     const D = state.data;
+    renderFase();
     $('dash').hidden = !D;
     if (!D) { $('take').hidden = false; $('take').textContent = 'Ancora nessun dato: registra il primo evento.'; return; }
     if ($('p-dashboard').hidden) return;
@@ -301,6 +389,7 @@
     barChart($('ch_ml'), Object.assign({}, base, { stacked: true, totals: g.length <= 8, unit: ' ml', label: 'Millilitri al giorno', series: [{ key: 'ml_formula', name: 'Artificiale', c: 1 }, { key: 'ml_seno', name: 'Materno in biberon', c: 0 }] }));
     barChart($('ch_pann'), Object.assign({}, base, { stacked: false, totals: g.length <= 8, label: 'Pipì e cacca al giorno', series: [{ key: 'pipi', name: 'Pipì', c: 3 }, { key: 'cacca', name: 'Cacca', c: 4 }] }));
     renderPeso();
+    if (state.fase === 2) renderTummyDash();
     document.querySelectorAll('.lx-sw[data-c]').forEach(s => { s.style.background = C(+s.dataset.c); });
   }
   // Totali e record
@@ -309,7 +398,7 @@
     bind('t-dal', t.dal ? dayLong(t.dal) : '·'); bind('t-poppate', int(t.poppate)); bind('t-litri', dec(t.ml / 1000)); bind('t-pannolini', int(t.pannolini));
   }
   function renderRecord(log) {
-    const R = Calcs.record(log, state.pesi), quando = r => dayLong(r.data);
+    const R = Calcs.record(log, state.pesi, state.tummy), quando = r => dayLong(r.data);
     const ore = v => `${Math.floor(v / 60)} h ${pad(v % 60)}`;
     const dm = d => fmtD({ day: 'numeric', month: 'long' }, d);
     const periodo = (a, b) => a.slice(0, 7) === b.slice(0, 7) ? `${dayNum(a)}-${dm(b)}` : `${dm(a)} - ${dm(b)}`;
@@ -341,14 +430,25 @@
     pesoChart($('ch_peso'), P, tr);
   }
 
+  function renderTummyDash() {
+    const now = adesso(), G = Calcs.tummyGiorni(state.tummy, now.data, 7), tg = Calcs.targetTummy(etaMesi(now));
+    $('tt-media').textContent = G.media == null ? 'La media arriva dopo il primo giorno completo con una sessione.'
+      : `In media ${durata(G.media * 60)} al giorno (${G.giorni_media === 1 ? 'un giorno completo' : G.giorni_media + ' giorni completi'}, oggi escluso).`;
+    const rows = G.giorni.map(g => ({ data: g.data, min: Math.round(g.minuti) }));
+    barChart($('ch_tummy'), { rows, key: 'data', xLab: k => dayShort(k), tipTitle: dayLong, stacked: false, totals: true, unit: ' min', h: 200, target: tg,
+      label: 'Minuti di tummy time negli ultimi 7 giorni', series: [{ key: 'min', name: 'Tummy time', c: 6 }] });
+  }
+
   // ---------- scheda Trofei ----------
-  const ICONA = { poppate: '🍼', latte: '🥛', notte: '🌙', pannolini: '🧷', peso: '⚖️', diario: '📒' };
+  const ICONA = { poppate: '🍼', latte: '🥛', notte: '🌙', pannolini: '🧷', peso: '⚖️', diario: '📒', tummy: '🦭' };
   function avanz(T) {
-    const f = { ml: v => n1.format(v / 1000) + ' L', ml1: v => int(v) + ' ml', g: v => kg(v), min: v => `${Math.floor(v / 60)} h ${pad(v % 60)}`, '%': v => int(v) + '%' }[T.u] || int;
+    const f = { ml: v => n1.format(v / 1000) + ' L', ml1: v => int(v) + ' ml', g: v => kg(v), min: v => `${Math.floor(v / 60)} h ${pad(v % 60)}`, '%': v => int(v) + '%', mn: minTxt }[T.u] || int;
     return `${f(T.v)} / ${f(T.n)}`;
   }
   function renderTrofei() {
-    const L = state.trofei, ok = L.filter(t => t.ok);
+    // le categorie di una fase successiva (tummy time) si vedono solo da quella fase in poi
+    const vis = new Set(Calcs.CATEGORIE.filter(c => !c.fase || c.fase <= state.fase).map(c => c.id));
+    const L = state.trofei.filter(t => vis.has(t.cat)), ok = L.filter(t => t.ok);
     $('tro-n').textContent = `${ok.length} trofei su ${L.length}`;
     const ult = ok.slice().sort((a, b) => b.ordine - a.ordine)[0];
     $('tro-ultimo').textContent = ult ? `L'ultimo: ${ult.nome}, ${dayLong(ult.data)}.` : 'Si sbloccano da soli, registrando.';
@@ -405,7 +505,7 @@
   // Trofei: quelli calcolati dai dati, più quelli già registrati nella scheda Trofei (restano anche se i dati cambiano)
   function calcolaTrofei() {
     const R = state.registrati || new Map();
-    return Calcs.trofei(state.data ? state.data.log : [], state.pesi).map(t => {
+    return Calcs.trofei(state.data ? state.data.log : [], state.pesi, state.tummy).map(t => {
       if (!R.has(t.id)) return t;
       return Object.assign(t, { ok: true, data: R.get(t.id) || t.data, v: t.n });
     });
@@ -413,14 +513,18 @@
   function render() { state.trofei = calcolaTrofei(); renderRegistra(); renderDash(); renderTrofei(); }
 
   // ---------- dati ----------
+  const conTs = x => Object.assign({}, x, { ts: Calcs.fromEvents([{ data: x.data, ora: x.ora }])[0].ts });
   async function load() {
-    let evs, pesi;
-    let reg;
-    try { [evs, pesi, reg] = await Promise.all([call('/api/events'), call('/api/pesi').catch(e => { console.warn('Pesate non caricate:', e.message); return null; }),
-      call('/api/trofei').catch(e => { console.warn('Trofei non caricati:', e.message); return null; })]); }
+    let evs, pesi, reg, tummy, imp;
+    const forse = (p, cosa) => call(p).catch(e => { console.warn(cosa + ' non caricati:', e.message); return null; });
+    try { [evs, pesi, reg, tummy, imp] = await Promise.all([call('/api/events'), forse('/api/pesi', 'Pesi'), forse('/api/trofei', 'Trofei'),
+      forse('/api/tummy', 'Tummy time'), forse('/api/impostazioni', 'Impostazioni')]); }
     catch (e) { $('foot').textContent = 'Dati non aggiornati: ' + e.message; caricato(); return; }
     if (reg) state.registrati = new Map(reg.map(t => [t.id, t.data]));
-    if (pesi) state.pesi = pesi.map(p => Object.assign({}, p, { ts: Calcs.fromEvents([{ data: p.data, ora: p.ora }])[0].ts })).sort((a, b) => a.ts - b.ts);
+    if (pesi) state.pesi = pesi.map(conTs).sort((a, b) => a.ts - b.ts);
+    if (tummy) state.tummy = tummy.map(conTs).sort((a, b) => a.ts - b.ts);
+    if (imp) state.imp = imp;
+    if (state.imp) applicaFase(Calcs.fase(state.imp, adesso().data));
     const log = Calcs.fromEvents(evs);
     state.data = log.length ? Calcs.allFromLog(log, adesso().data) : null;
     $('foot').textContent = 'Aggiornato alle ' + new Date().toLocaleTimeString('it', { hour: '2-digit', minute: '2-digit' }) + '. Si aggiorna da solo ogni minuto.';
@@ -452,6 +556,7 @@
   const inRange = el => el.value !== '' && Number(el.value) >= Number(el.min) && Number(el.value) <= Number(el.max);
   function canSave() {
     if (state.group === 'Peso') return inRange($('f-grammi'));
+    if (state.group === 'Tummy') { const v = secDa($('f-tmin'), $('f-tsec')); return v >= 1 && v <= 7200; }
     if (state.group === 'Poppata' && radio('latte') === 'Artificiale') return Number($('f-ml').value) > 0;
     return true;
   }
@@ -520,12 +625,15 @@
     return latte === 'Artificiale' ? 80 : 0;
   }
 
+  // minuti + secondi dai due campi (vuoti = 0)
+  const secDa = (m, s) => Math.round((Number(m.value) || 0) * 60 + (Number(s.value) || 0));
+  const metti = (m, s, sec) => { m.value = Math.floor(sec / 60); s.value = sec % 60; };
   function openForm(kind, ev) {
-    const group = kind === 'Poppata' || kind === 'Pannolino' || kind === 'Peso' ? kind : 'Altro';
+    const group = ['Poppata', 'Pannolino', 'Peso', 'Tummy'].includes(kind) ? kind : 'Altro';
     state.editing = ev || null; state.group = group;
     form.querySelectorAll('[data-ev]').forEach(d => { d.hidden = d.dataset.ev !== group; });
-    dlg.dataset.c = { Poppata: 'pop', Pannolino: 'pann', Peso: 'peso', Altro: 'altro' }[group];
-    $('dlg-t').textContent = (ev ? 'Modifica: ' : '') + { Poppata: 'Poppata', Pannolino: 'Pannolino', Peso: 'Peso', Altro: 'Altro evento' }[group];
+    dlg.dataset.c = { Poppata: 'pop', Pannolino: 'pann', Peso: 'peso', Tummy: 'tummy', Altro: 'altro' }[group];
+    $('dlg-t').textContent = (ev ? 'Modifica: ' : '') + { Poppata: 'Poppata', Pannolino: 'Pannolino', Peso: 'Peso', Tummy: 'Tummy time', Altro: 'Altro evento' }[group];
     const now = adesso();
     $('f-data').value = ev ? ev.data : now.data; $('f-ora').value = ev ? ev.ora : now.ora;
     $('f-nota').value = ev ? ev.nota : '';
@@ -536,6 +644,7 @@
     radio('tipo', ev && group === 'Altro' ? ev.evento : 'Altro');
     const lastPe = state.pesi[state.pesi.length - 1];
     $('f-grammi').value = ev && ev.grammi ? ev.grammi : ''; $('f-grammi').placeholder = lastPe ? `ultimo: ${lastPe.grammi}` : 'es. 3450'; grammiKg();
+    if (group === 'Tummy') { metti($('f-tmin'), $('f-tsec'), ev ? ev.secondi : 0); if (!ev) { $('f-tmin').value = ''; $('f-tsec').value = ''; } radio('reaz', ev ? ev.reazione : ''); }
     $('ml-box').hidden = radio('latte') === 'Coccola';
     $('f-ml').value = ev ? (ev.ml > 0 ? ev.ml : 0) : mlRicordato(radio('latte'));
     $('f-err').hidden = true; $('f-del').hidden = !ev; syncForm(); wheel.refresh();
@@ -560,8 +669,9 @@
     e.preventDefault();
     const g = state.group, ed = state.editing;
     const b = { data: $('f-data').value, ora: $('f-ora').value, evento: g === 'Altro' ? radio('tipo') : g, nota: $('f-nota').value };
-    const api = g === 'Peso' ? '/api/pesi' : '/api/events';
+    const api = g === 'Peso' ? '/api/pesi' : g === 'Tummy' ? '/api/tummy' : '/api/events';
     if (g === 'Peso') { delete b.evento; b.grammi = $('f-grammi').value === '' ? 0 : Number($('f-grammi').value); }
+    if (g === 'Tummy') { delete b.evento; b.secondi = secDa($('f-tmin'), $('f-tsec')); b.reazione = radio('reaz'); }
     if (g === 'Pannolino') {
       // un conteggio oltre 1 (registrato prima, o arrivato da un import) resta com'è se resta su "Sì"
       const keep = (k) => ed && ed[k] > 1 && radio(k) === '1' ? ed[k] : Number(radio(k));
@@ -606,11 +716,84 @@
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   $('f-del').addEventListener('click', async () => {
     const ed = state.editing; if (!ed || !confirm(`Eliminare "${descr(ed)}" delle ${ed.ora}?`)) return;
-    try { await call((ed.grammi ? '/api/pesi' : '/api/events') + '?id=' + encodeURIComponent(ed.id), 'DELETE'); dlg.close(); toast('Eliminato'); await load(); }
+    try { await call(apiOf(ed) + '?id=' + encodeURIComponent(ed.id), 'DELETE'); dlg.close(); toast('Eliminato'); await load(); }
     catch (x) { const err = $('f-err'); err.textContent = x.message; err.hidden = false; }
   });
   document.querySelectorAll('[data-new]').forEach(b => b.addEventListener('click', () => openForm(b.dataset.new)));
+  $('tt-mano').addEventListener('click', () => openForm('Tummy'));
   $('more').addEventListener('click', () => { state.shown += 7; renderRegistra(); });
+
+  // ---------- timer del tummy time ----------
+  // Vive solo su questo telefono (localStorage): { inizio: ms del tratto in corso, null se in pausa; acc: ms dei tratti chiusi; data, ora di inizio }.
+  // Conta dagli orari, non dai tick: resta giusto con lo schermo spento o la pagina ricaricata.
+  const TT_KEY = 'diario-tummy', TT_MIN = 10, TT_MAX = 7200;
+  const crono = (function () {
+    let st = null, tick = null, ultima = null, reaz = '';
+    try { st = JSON.parse(localStorage.getItem(TT_KEY) || 'null'); } catch (e) { st = null; }
+    const salva = () => { try { if (st) localStorage.setItem(TT_KEY, JSON.stringify(st)); else localStorage.removeItem(TT_KEY); } catch (e) { /* senza memoria il timer vale finché la pagina resta aperta */ } };
+    const ms = () => (st ? st.acc + (st.inizio ? Date.now() - st.inizio : 0) : 0);
+    const fmt = sec => { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return (h ? `${h}:${pad(m)}` : m) + ':' + pad(sec % 60); };
+    const aggiorna = () => { $('tt-time').textContent = fmt(Math.floor(ms() / 1000)); };
+    function mostra() {
+      $('tt').hidden = !st && !ultima;
+      $('tt-run').hidden = !st; $('tt-dopo').hidden = !!st || !ultima;
+      if (st) {
+        aggiorna();
+        $('tt-k').textContent = st.inizio ? `Tummy time in corso, iniziato alle ${st.ora}` : 'In pausa';
+        $('tt-pausa').textContent = st.inizio ? 'Pausa' : 'Riprendi';
+      }
+      clearInterval(tick); tick = null;
+      if (st && st.inizio && !document.hidden) tick = setInterval(aggiorna, 1000);
+    }
+    const chips = () => document.querySelectorAll('.lx-chip[data-r]').forEach(b => { const on = b.dataset.r === reaz; b.classList.toggle('lx-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    const dopo = () => { mostra(); renderTummyOggi(adesso()); };
+    function start() {
+      if (st) { $('tt').scrollIntoView({ block: 'nearest' }); return; }
+      const n = adesso(); ultima = null;
+      st = { inizio: Date.now(), acc: 0, data: n.data, ora: n.ora }; salva(); dopo();
+    }
+    function pausa() {
+      if (!st) return;
+      if (st.inizio) { st.acc += Date.now() - st.inizio; st.inizio = null; } else st.inizio = Date.now();
+      salva(); dopo();
+    }
+    async function fine() {
+      if (!st) return;
+      const sec = Math.round(ms() / 1000);
+      if (sec < TT_MIN) { st = null; salva(); dopo(); toast('Meno di 10 secondi: non salvata'); return; }
+      // il tempo si ferma mentre salva: se non riesce resta in pausa e si può riprovare
+      if (st.inizio) { st.acc += Date.now() - st.inizio; st.inizio = null; salva(); }
+      $('tt-fine').disabled = true;
+      try {
+        const prima = sbloccati();
+        const t = await call('/api/tummy', 'POST', { data: st.data, ora: st.ora, secondi: Math.min(TT_MAX, sec), reazione: '', nota: '' });
+        st = null; salva(); ultima = t; reaz = ''; chips();
+        metti($('tt-min'), $('tt-sec'), t.secondi); $('tt-nota').value = '';
+        $('tt-salvata').textContent = `Salvata: ${durata(t.secondi)}, dalle ${t.ora}. ` + (sec > TT_MAX ? 'Più di due ore? Correggi la durata.' : 'Se serve, correggi la durata.');
+        mostra(); toast('Tummy time registrato'); await load(); festeggia(prima);
+      } catch (x) { mostra(); toast(x.message); }
+      finally { $('tt-fine').disabled = false; }
+    }
+    async function fatto() {
+      const t = ultima; if (!t) return;
+      const sec = secDa($('tt-min'), $('tt-sec')), nota = $('tt-nota').value.trim();
+      if (!(sec >= 1 && sec <= TT_MAX)) { toast('La durata va da 1 secondo a 120 minuti'); return; }
+      const prima = sbloccati();
+      if (sec !== t.secondi || reaz !== t.reazione || nota !== t.nota) {
+        try { await call('/api/tummy?id=' + encodeURIComponent(t.id), 'PUT', { data: t.data, ora: t.ora, secondi: sec, reazione: reaz, nota }); toast('Aggiornata'); }
+        catch (x) { toast(x.message); return; }
+      }
+      ultima = null; mostra(); await load(); festeggia(prima);
+    }
+    $('tt-go').addEventListener('click', start);
+    $('tt-pausa').addEventListener('click', pausa);
+    $('tt-fine').addEventListener('click', fine);
+    $('tt-fatto').addEventListener('click', fatto);
+    $('tt-annulla').addEventListener('click', () => { if (st && confirm('Annullare questa sessione senza salvarla?')) { st = null; salva(); dopo(); } });
+    document.querySelectorAll('.lx-chip[data-r]').forEach(b => b.addEventListener('click', () => { reaz = reaz === b.dataset.r ? '' : b.dataset.r; chips(); }));
+    document.addEventListener('visibilitychange', mostra);
+    return { mostra, secondi: () => Math.floor(ms() / 1000), attivo: () => !!st, inPausa: () => !!st && !st.inizio };
+  })();
 
   // ---------- schede ----------
   function showTab(name) {
@@ -656,6 +839,7 @@
     $('login').hidden = true; $('app').hidden = false;
     let tab = 'registra'; try { tab = localStorage.getItem('diario-tab') || tab; } catch (e) { /* idem */ }
     showTab(['dashboard', 'trofei'].includes(tab) ? tab : 'registra');
+    crono.mostra();
     load(); clearInterval(timer); timer = setInterval(load, 60000);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('app').hidden) load(); });
