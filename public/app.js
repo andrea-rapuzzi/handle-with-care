@@ -314,8 +314,9 @@
     $('ob-tummy-v').textContent = `${int(tot)} / ${int(tg)} min`;
     bar('ob-tummy-bar', tot, tg, null);
     const per = m < 1 ? 'il primo mese' : m >= 6 ? 'dai 6 mesi' : `${m === 1 ? '1 mese' : m + ' mesi'}`;
-    $('ob-tummy-n').textContent = tot >= tg ? 'Fatto per oggi. Ogni minuto in più è un regalo, non un dovere.'
-      : `Indicazione per ${per}: circa ${int(tg)} minuti al giorno, anche a piccole dosi. Un riferimento, non un obbligo.`;
+    const manca = Math.ceil(tg - tot);
+    $('ob-tummy-n').textContent = manca <= 0 ? 'Obiettivo raggiunto.'
+      : `${manca === 1 ? 'Manca 1 minuto' : `Mancano ${int(manca)} minuti`} per arrivare ai ${int(tg)} indicati per ${per}, anche a piccole dosi.`;
   }
 
   // Fase: classe sull'app (gli elementi data-f2 compaiono solo in fase 2) e riquadro Crescita in Dashboard
