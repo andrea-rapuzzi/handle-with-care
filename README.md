@@ -15,6 +15,7 @@ Telefono  ->  /api/events (Netlify)  ->  Google Sheet, scheda Log
 - `api/events.js`: elenco, creazione, modifica, eliminazione degli eventi. `?format=csv` per l'export.
 - `api/import.js`: import di un CSV con le colonne del vecchio foglio.
 - `api/pesi.js`: elenco, creazione, modifica, eliminazione delle pesate.
+- `api/tummy.js`: lo stesso per le sessioni di tummy time. `api/impostazioni.js`: data di nascita e fase, condivise tra i telefoni.
 - `netlify/functions/diario.js`: l'unica funzione Netlify, instrada `/api/*` ai file di `api/`. `netlify.toml`: cartella pubblicata, instradamento, header.
 - `lib/`: `auth.js` (password e cookie firmato), `sheets.js` (lettura e scrittura del Google Sheet), `store.js` (sceglie tra foglio e file JSON locale), `events.js` (validazione, CSV), `http.js`, `headers.js` (header di sicurezza).
 - `data/log-iniziale.csv`: copia dei dati del foglio al 7 novembre, usata dai test. Non è servita dal sito.
@@ -38,6 +39,7 @@ Il sito legge e scrive la scheda **Log** del foglio. Le colonne A:H restano quel
 - Eliminare dal sito cancella l'intera riga del foglio.
 - Non usare la colonna I per altro e non cancellare gli ID.
 - Le pesate stanno nella scheda **Peso** (Data, Ora, Peso in grammi, Note, ID), che il sito crea da solo la prima volta. Anche lì si può scrivere a mano; un peso scritto in kg, come `3,45`, viene letto come 3450 g.
+- Il tummy time sta nella scheda **Tummy** (Data, Ora di inizio, Durata in minuti, Reazione, Note, ID) e le impostazioni nella scheda **Impostazioni** (nascita, fase). Il sito le crea da solo; a mano si può scrivere una durata come `7,5`.
 - Un evento inserito in ritardo finisce in fondo al foglio, non in ordine. Il sito ordina per data e ora, quindi i suoi numeri restano giusti; la colonna K del foglio ("Nuova poppata") invece presume l'ordine cronologico.
 
 ## Metterlo online

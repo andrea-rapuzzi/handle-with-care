@@ -188,6 +188,53 @@
     return { g_giorno: b, n: W.length, giorni, da: { data: W[0].data, t: W[0].t, g: y(W[0].t) }, a: { data: W[W.length - 1].data, t: W[W.length - 1].t, g: y(W[W.length - 1].t) } };
   }
 
+  // ---------- Età, fase e tummy time ----------
+  // Mesi compiuti a calendario: nato il 15/10, compie 1 mese il 15/11. Nato il 31, nei mesi più corti li compie
+  // l'ultimo giorno del mese (31/1 -> 28/2). Senza data di nascita, o con una data futura: null.
+  const giorniMese = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+  function mesi(nascita, oggi) {
+    const a = String(nascita || '').split('-').map(Number), b = String(oggi || '').split('-').map(Number);
+    if (a.length !== 3 || b.length !== 3 || a.some(x => !x) || b.some(x => !x)) return null;
+    const m = (b[0] - a[0]) * 12 + (b[1] - a[1]) - (b[2] < Math.min(a[2], giorniMese(b[0], b[1])) ? 1 : 0);
+    return m < 0 ? null : m;
+  }
+  // Il giorno in cui compie `m` mesi, con la stessa regola di mesi()
+  function compie(nascita, m) {
+    const a = String(nascita).split('-').map(Number), y = a[0] + Math.floor((a[1] - 1 + m) / 12), mo = (a[1] - 1 + m) % 12 + 1;
+    return new Date(Date.UTC(y, mo - 1, Math.min(a[2], giorniMese(y, mo)))).toISOString().slice(0, 10);
+  }
+  // Fase 1: primo mese (poppate e pannolini). Fase 2: da 1 mese compiuto, si aggiunge il tummy time.
+  // La scelta a mano (fase '1' o '2' nelle impostazioni) vince su quella automatica.
+  function fase(imp, oggi) {
+    const f = String((imp && imp.fase) || '');
+    if (f === '1' || f === '2') return Number(f);
+    const m = mesi(imp && imp.nascita, oggi);
+    return m != null && m >= 1 ? 2 : 1;
+  }
+  // Target indicativo di tummy time, minuti al giorno (soglia bassa): 10 per ogni mese compiuto, da 1 a 6 mesi.
+  // Prima del mese (fase 2 scelta a mano) vale quello del primo mese; dopo i 6 mesi resta 60.
+  const TUMMY_TARGET = [10, 20, 30, 40, 50, 60];
+  function targetTummy(m) {
+    if (m == null) return null;
+    return TUMMY_TARGET[Math.max(1, Math.min(6, m)) - 1];
+  }
+  // Minuti di tummy time per ognuno degli ultimi `n` giorni, oggi compreso. Una sessione conta nel giorno in cui è iniziata.
+  // Media: i giorni completi (oggi escluso) a partire dal primo con una sessione, così i giorni prima di cominciare non la abbassano.
+  function tummyGiorni(sessioni, oggi, n) {
+    n = n || 7;
+    const S = sessioni || [], tot = new Map();
+    S.forEach(t => tot.set(t.data, (tot.get(t.data) || 0) + Number(t.secondi || 0)));
+    const primo = S.map(t => t.data).sort()[0];
+    const o = Date.parse(oggi + 'T00:00:00Z'), giorni = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const d = new Date(o - i * 86400000).toISOString().slice(0, 10), sec = tot.get(d) || 0;
+      giorni.push({ data: d, secondi: sec, minuti: sec / 60, sessioni: S.filter(t => t.data === d).length });
+    }
+    const completi = giorni.filter(g => g.data < oggi && primo && g.data >= primo);
+    const media = completi.length ? completi.reduce((s, g) => s + g.minuti, 0) / completi.length : null;
+    return { giorni, oggi: giorni[giorni.length - 1].minuti, media, giorni_media: completi.length };
+  }
+
   // ---------- Totali e record ----------
   // Totali da quando c'è il diario: poppate (unite come in poppate()), ml dei biberon, pannolini cambiati.
   function totali(log) {
@@ -198,7 +245,7 @@
 
   // Il meglio di ogni categoria, con il giorno in cui è successo. A parità vale il primo. Oggi conta.
   // Notte più lunga: stessa regola del trofeo (prima poppata iniziata tra le 19:00 e le 03:59, al massimo 12 ore).
-  function record(log, pesi) {
+  function record(log, pesi, tummy) {
     log = (log || []).slice().sort((a, b) => a.ts - b.ts);
     const g = giornaliero(log, poppate(log));
     const best = (rows, f, extra) => rows.reduce((b, r) => { const v = Number(f(r)) || 0; return v > (b ? b.v : 0) ? Object.assign({ v, data: r.data }, extra ? extra(r) : {}) : b; }, null);
@@ -213,7 +260,7 @@
       last = r;
     });
     const P = (pesi || []).filter(p => Number(p.grammi) > 0);
-    const giorni = Array.from(new Set(log.map(r => r.data).concat(P.map(p => p.data)))).sort();
+    const giorni = Array.from(new Set(log.map(r => r.data).concat(P.map(p => p.data), (tummy || []).map(t => t.data)))).sort();
     let serie = null, run = 0;
     giorni.forEach((d, i) => {
       run = i && Date.parse(d + 'T00:00:00Z') - Date.parse(giorni[i - 1] + 'T00:00:00Z') === 86400000 ? run + 1 : 1;
@@ -282,24 +329,38 @@
     { id: 'reg1000', cat: 'diario', k: 'reg', n: 1000, nome: 'Mille righe', desc: '1000 registrazioni nel diario.' },
     { id: 'note10', cat: 'diario', k: 'note', n: 10, nome: 'Cronista', desc: '10 registrazioni con una nota scritta.' },
     { id: 'pianto1', cat: 'diario', k: 'pianti', n: 1, nome: 'Prima serenata', desc: 'Il primo pianto registrato.' },
-    { id: 'vomito1', cat: 'diario', k: 'vomiti', n: 1, nome: 'Rigurgito d\'autore', desc: 'Il primo vomito registrato.' }
+    { id: 'vomito1', cat: 'diario', k: 'vomiti', n: 1, nome: 'Rigurgito d\'autore', desc: 'Il primo vomito registrato.' },
+    // Tummy time
+    { id: 'tt1', cat: 'tummy', k: 'tt', n: 1, nome: 'Sfinge in erba', desc: 'La prima sessione di tummy time.' },
+    { id: 'tt50', cat: 'tummy', k: 'tt', n: 50, nome: 'Foca monaca', desc: '50 sessioni a pancia in giù.' },
+    { id: 'ttFila5', cat: 'tummy', k: 'ttFila', n: 5, u: 'mn', nome: 'Plank del neonato', desc: 'Una sessione da almeno 5 minuti di fila.' },
+    { id: 'ttDay10', cat: 'tummy', k: 'ttDay', n: 10, u: 'mn', nome: 'Dieci minuti di gloria', desc: 'Almeno 10 minuti di tummy time in un giorno.' },
+    { id: 'ttDay30', cat: 'tummy', k: 'ttDay', n: 30, u: 'mn', nome: 'Mezz\'ora da leoncino', desc: 'Almeno 30 minuti di tummy time in un giorno.' },
+    { id: 'ttOre10', cat: 'tummy', k: 'ttTot', n: 600, u: 'min', nome: 'Palestra a domicilio', desc: '10 ore di tummy time in tutto.' },
+    { id: 'ttSet', cat: 'tummy', k: 'ttStreak', n: 7, nome: 'Settimana a pancia in giù', desc: '7 giorni di fila con almeno una sessione.' },
+    { id: 'ttZen', cat: 'tummy', k: 'ttSereno', n: 10, nome: 'Maestro zen', desc: '10 sessioni finite sereno.' }
   ];
   const CATEGORIE = [
     { id: 'poppate', nome: 'Poppate', c: 'pop' }, { id: 'latte', nome: 'Latte', c: 'pop' }, { id: 'notte', nome: 'Notte', c: 'altro' },
-    { id: 'pannolini', nome: 'Pannolini', c: 'pann' }, { id: 'peso', nome: 'Peso', c: 'peso' }, { id: 'diario', nome: 'Diario', c: 'altro' }];
+    { id: 'pannolini', nome: 'Pannolini', c: 'pann' }, { id: 'peso', nome: 'Peso', c: 'peso' }, { id: 'diario', nome: 'Diario', c: 'altro' },
+    { id: 'tummy', nome: 'Tummy time', c: 'tummy', fase: 2 }];
 
   // Regole dei contatori:
   // - poppate unite come in poppate() (entro 60 minuti dalla precedente, a catena); le coccole non contano;
   // - notturna: poppata che inizia tra le 00:00 e le 04:59;
   // - pausa notturna: tempo tra due poppate se la prima è iniziata tra le 19:00 e le 03:59; oltre 12 ore non conta (diario non tenuto);
-  // - giorni: date con almeno una registrazione (pesate comprese); streak: giorni consecutivi.
-  function trofei(log, pesi) {
+  // - giorni: date con almeno una registrazione (pesate e tummy time compresi); streak: giorni consecutivi;
+  // - tummy time: minuti interi (per giorno, in tutto, della sessione più lunga); ttStreak: giorni di fila con una sessione.
+  function trofei(log, pesi, tummy) {
     const ev = (log || []).map(r => ({ r, key: r.data + ' ' + r.ora, p: 0 }))
       .concat((pesi || []).map(r => ({ r, key: r.data + ' ' + r.ora, p: 1 })))
+      .concat((tummy || []).map(r => ({ r, key: r.data + ' ' + r.ora, p: 2 })))
       .sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : a.p - b.p);
     const st = { pop: 0, dayPop: 0, misto: 0, biberon: 0, ml: 0, bottle: 0, dayMl: 0, popNotte: 0, gapNotte: 0, cambi: 0, pipi: 0, cacca: 0,
-      doppiette: 0, dayCacca: 0, vuoti: 0, streakPipi: 0, pesate: 0, gain: 0, pesoMax: 0, pesoX: 0, giorni: 0, streak: 0, reg: 0, note: 0, pianti: 0, vomiti: 0 };
-    const day = new Map(), dk = d => { if (!day.has(d)) day.set(d, { pop: 0, ml: 0, pipi: 0, cacca: 0, sp: 0 }); return day.get(d); };
+      doppiette: 0, dayCacca: 0, vuoti: 0, streakPipi: 0, pesate: 0, gain: 0, pesoMax: 0, pesoX: 0, giorni: 0, streak: 0, reg: 0, note: 0, pianti: 0, vomiti: 0,
+      tt: 0, ttFila: 0, ttDay: 0, ttTot: 0, ttStreak: 0, ttSereno: 0 };
+    const day = new Map(), dk = d => { if (!day.has(d)) day.set(d, { pop: 0, ml: 0, pipi: 0, cacca: 0, sp: 0, tt: 0, ts: 0 }); return day.get(d); };
+    let ttSec = 0;
     const prevDay = d => new Date(Date.parse(d + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
     const done = new Map();
     let lastFeed = null, gruppo = null, primo = 0, giorno = null, run = 0;
@@ -309,7 +370,13 @@
       st.reg++;
       if (r.data !== giorno) { st.giorni++; run = giorno && prevDay(r.data) === giorno ? run + 1 : 1; giorno = r.data; max('streak', run); }
       if (String(r.nota || '').replace(/fino alle \d{1,2}:\d{2}/, '').trim()) st.note++;
-      if (p) {
+      if (p === 2) {
+        const sec = Number(r.secondi) || 0;
+        st.tt++; ttSec += sec; st.ttTot = Math.floor(ttSec / 60); max('ttFila', Math.floor(sec / 60));
+        D.tt += sec; max('ttDay', Math.floor(D.tt / 60));
+        if (!D.ts) { const pr = day.get(prevDay(r.data)); D.ts = (pr ? pr.ts : 0) + 1; max('ttStreak', D.ts); }
+        if (r.reazione === 'sereno') st.ttSereno++;
+      } else if (p) {
         const g = Number(r.grammi); st.pesate++;
         if (!primo) primo = g;
         max('pesoMax', g); max('gain', g - primo); max('pesoX', Math.floor(g / primo * 100));
@@ -338,6 +405,6 @@
     return TROFEI.map(T => { const d = done.get(T.id); return Object.assign({}, T, { ok: !!d, data: d ? d.data : null, ordine: d ? d.i : -1, v: Math.min(st[T.k], T.n) }); });
   }
 
-  const api = { parseCSV, loadLog, fromEvents, poppate, giornaliero, orario, medie, cumulato, latteGiornata, totali, record, all, allFromLog, obiettivi, TABELLA, PIPI_MIN, trendPeso, trofei, TROFEI, CATEGORIE };
+  const api = { parseCSV, loadLog, fromEvents, poppate, giornaliero, orario, medie, cumulato, latteGiornata, totali, record, all, allFromLog, obiettivi, TABELLA, PIPI_MIN, trendPeso, trofei, TROFEI, CATEGORIE, mesi, compie, fase, targetTummy, TUMMY_TARGET, tummyGiorni };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calcs = api;
 })(typeof window !== 'undefined' ? window : globalThis);

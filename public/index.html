@@ -45,28 +45,57 @@
       <button type="button" class="lx-act" data-new="Pannolino" data-c="pann"><i class="lx-plus" aria-hidden="true">+</i><b>Pannolino</b><span id="last-pannolino">nessuno registrato</span></button>
       <button type="button" class="lx-act lx-act-s" data-new="Altro" data-c="altro"><i class="lx-plus" aria-hidden="true">+</i><b>Altro</b><span>vomito, pianto, nota</span></button>
       <button type="button" class="lx-act lx-act-s" data-new="Peso" data-c="peso"><i class="lx-plus" aria-hidden="true">+</i><b>Peso</b><span id="last-peso">da registrare</span></button>
+      <button type="button" class="lx-act lx-act-s lx-act-w" id="tt-go" data-c="tummy" data-f2><i class="lx-plus" aria-hidden="true">▶</i><b>Tummy time</b><span id="last-tummy">tocca per far partire il timer</span></button>
+    </div>
+
+    <div class="lx-card lx-timer" id="tt" data-c="tummy" hidden>
+      <div id="tt-run">
+        <p class="lx-timer-k" id="tt-k">Tummy time in corso</p>
+        <output class="lx-timer-time" id="tt-time">0:00</output>
+        <div class="lx-timer-btns">
+          <button type="button" class="lx-btn" id="tt-pausa">Pausa</button>
+          <button type="button" class="lx-btn lx-primary" id="tt-fine">Fine</button>
+        </div>
+        <button type="button" class="lx-link" id="tt-annulla">Annulla senza salvare</button>
+      </div>
+      <div id="tt-dopo" hidden>
+        <p class="lx-timer-k" id="tt-salvata">Salvata</p>
+        <div class="lx-row2">
+          <div><label class="lx-lab" for="tt-min">Minuti</label><input class="lx-in" id="tt-min" type="number" inputmode="numeric" min="0" max="120" step="1"></div>
+          <div><label class="lx-lab" for="tt-sec">Secondi</label><input class="lx-in" id="tt-sec" type="number" inputmode="numeric" min="0" max="59" step="1"></div>
+        </div>
+        <div class="lx-lab" id="tt-reaz-l">Com'è andata? (facoltativo)</div>
+        <div class="lx-chips" role="group" aria-labelledby="tt-reaz-l">
+          <button type="button" class="lx-chip" data-r="sereno" aria-pressed="false">😊 Sereno</button>
+          <button type="button" class="lx-chip" data-r="protesta" aria-pressed="false">😤 Protesta</button>
+          <button type="button" class="lx-chip" data-r="stanco" aria-pressed="false">😴 Stanco</button>
+        </div>
+        <label class="lx-lab" for="tt-nota">Nota (facoltativa)</label>
+        <input class="lx-in" id="tt-nota" type="text" maxlength="300" autocomplete="off" placeholder="es. testa girata sempre a destra">
+        <p class="lx-note">Se tiene sempre la testa girata dallo stesso lato, annotalo e parlane col pediatra.</p>
+        <button type="button" class="lx-btn lx-primary" id="tt-fatto">Fatto</button>
+      </div>
+      <p class="lx-safe">Solo da sveglio e sotto supervisione. Il sonno sempre a pancia in su.</p>
     </div>
 
     <div class="lx-sec"><h2>Obiettivi di oggi</h2><p id="ob-base">Registra il peso per avere l'obiettivo di latte.</p></div>
     <div class="lx-card lx-goals">
       <div class="lx-goal" id="ob-latte">
-        <div class="lx-goal-h"><span class="lx-k">Latte</span><span class="lx-goal-v" id="ob-latte-v">·</span></div>
+        <div class="lx-goal-h"><span class="lx-k">Latte<span class="lx-x" id="ob-latte-x"></span></span><span class="lx-goal-v" id="ob-latte-v">·</span></div>
         <div class="lx-bar" role="progressbar" aria-label="Latte bevuto oggi rispetto all'obiettivo" aria-valuemin="0" id="ob-latte-bar"><i class="lx-bar-f"></i><i class="lx-bar-m"></i></div>
         <p class="lx-goal-n" id="ob-latte-n"></p>
       </div>
       <div class="lx-goal" id="ob-pipi">
-        <div class="lx-goal-h"><span class="lx-k">Pipì</span><span class="lx-goal-v" id="ob-pipi-v">·</span></div>
+        <div class="lx-goal-h"><span class="lx-k">Pipì<span class="lx-x" id="ob-pipi-x"></span></span><span class="lx-goal-v" id="ob-pipi-v">·</span></div>
         <div class="lx-bar" role="progressbar" aria-label="Pipì di oggi rispetto all'obiettivo" aria-valuemin="0" id="ob-pipi-bar"><i class="lx-bar-f"></i></div>
         <p class="lx-goal-n" id="ob-pipi-n"></p>
       </div>
-    </div>
-
-    <div class="lx-sec"><h2>Oggi, <span data-b="u-data">…</span></h2></div>
-    <div class="lx-tiles">
-      <div class="lx-tile" data-c="pop"><span class="lx-k">Poppate</span><span class="lx-n" data-b="u-poppate">·</span></div>
-      <div class="lx-tile" data-c="pop"><span class="lx-k">Latte bevuto</span><span class="lx-n" data-b="u-ml">·</span><span class="lx-s">ml in biberon</span></div>
-      <div class="lx-tile" data-c="pann"><span class="lx-k">Pipì</span><span class="lx-n" data-b="u-pipi">·</span></div>
-      <div class="lx-tile" data-c="pann"><span class="lx-k">Cacca</span><span class="lx-n" data-b="u-cacca">·</span></div>
+      <div class="lx-goal" id="ob-tummy" data-f2>
+        <div class="lx-goal-h"><span class="lx-k">Tummy time</span><span class="lx-goal-v" id="ob-tummy-v">·</span></div>
+        <div class="lx-bar" role="progressbar" aria-label="Tummy time di oggi rispetto all'indicazione per l'età" aria-valuemin="0" id="ob-tummy-bar"><i class="lx-bar-f"></i></div>
+        <p class="lx-goal-n" id="ob-tummy-n"></p>
+        <button type="button" class="lx-link" id="tt-mano">+ Aggiungi una sessione a mano</button>
+      </div>
     </div>
 
     <div class="lx-sec"><h2>Ultime registrazioni</h2><p>Tocca una riga per correggerla o eliminarla.</p></div>
@@ -89,6 +118,16 @@
     <div class="lx-card" data-c="pop">
       <div class="lx-leg"><span><i class="lx-sw lx-ln" data-l="oggi"></i>Oggi</span><span><i class="lx-sw lx-ln" data-l="ieri"></i>Ieri</span><span><i class="lx-sw lx-ln" data-l="media"></i><span data-b="l-media">Media</span></span></div>
       <div class="lx-ch" id="ch_cum"></div>
+    </div>
+
+    <div data-f2>
+    <div class="lx-sec"><h2>Tummy time</h2><p id="tt-media">·</p></div>
+    <div class="lx-grid">
+      <div class="lx-card wide" data-c="tummy"><h2>Minuti al giorno</h2><p class="lx-note">Ultimi 7 giorni, oggi compreso. La linea tratteggiata è l'indicazione per l'età: un riferimento, non un esame.</p>
+        <div class="lx-leg"><span><i class="lx-sw" data-c="6"></i>Tummy time</span><span><i class="lx-sw lx-sw-dash"></i>Indicazione</span></div>
+        <div class="lx-ch" id="ch_tummy"></div>
+        <p class="lx-note lx-safe">Solo da sveglio e sotto supervisione. Il sonno sempre a pancia in su. Se tiene sempre la testa girata dallo stesso lato, parlane col pediatra.</p></div>
+    </div>
     </div>
 
     <div class="lx-sec"><h2>Ora per ora</h2><p>Ultimi 7 giorni. Ogni evento è contato nell'ora in cui è iniziato.</p></div>
@@ -141,8 +180,27 @@
       <dt>Totali</dt><dd>Le poppate sono contate come nei grafici, unendo quelle a meno di un'ora. I litri sono la somma dei biberon con i millilitri annotati.</dd>
       <dt>Record</dt><dd>Il giorno migliore per ogni misura, oggi compreso. A parità vale il primo. La notte più lunga è la pausa più lunga tra due poppate iniziata tra le 19 e le 4, fino a 12 ore.</dd>
       <dt>Tendenza del peso</dt><dd>La retta che passa più vicino alle pesate degli ultimi 14 giorni, contati dall'ultima pesata. Indica quanti grammi al giorno sta prendendo, in media.</dd>
+      <dt>Tummy time</dt><dd>Il tempo a pancia in giù, da sveglio. Una sessione conta nel giorno in cui è iniziata. L'indicazione è di circa 10 minuti al giorno per ogni mese compiuto, fino a 60 minuti dai 6 mesi: una soglia bassa, anche in tanti momenti brevi. La media usa i giorni completi dalla prima sessione, oggi escluso.</dd>
       <dt>Fuori dai conti delle poppate</dt><dd>Le coccole al seno senza latte e gli episodi di pianto e vomito.</dd>
     </dl></details>
+    </div>
+
+    <div class="lx-sec"><h2>Crescita</h2><p>Le funzioni dell'app seguono l'età. Si può sempre scegliere a mano.</p></div>
+    <div class="lx-card lx-fase">
+      <b class="lx-eta" id="eta">·</b>
+      <div class="lx-bar lx-eta-bar" role="progressbar" aria-label="Età, dalla nascita ai 6 mesi" aria-valuemin="0" id="eta-bar"><i class="lx-bar-f"></i><i class="lx-bar-m"></i></div>
+      <div class="lx-eta-lab" aria-hidden="true"><span>0</span><span id="eta-1m">1 mese</span><span>6 mesi</span></div>
+      <div class="lx-fasi">
+        <p><b>Fase 1</b> Poppate, pannolini, peso.</p>
+        <p><b>Fase 2</b> Si aggiunge il tummy time.</p>
+      </div>
+      <div class="lx-chips" role="group" aria-label="Fase">
+        <button type="button" class="lx-chip" data-fase="" aria-pressed="false">Automatica</button>
+        <button type="button" class="lx-chip" data-fase="1" aria-pressed="false">Fase 1</button>
+        <button type="button" class="lx-chip" data-fase="2" aria-pressed="false">Fase 2</button>
+      </div>
+      <p class="lx-note" id="fase-n"></p>
+      <button type="button" class="lx-link" id="fase-nascita" hidden>Imposta la data di nascita</button>
     </div>
   </section>
 
@@ -157,6 +215,12 @@
 
   <details id="dati"><summary>Dati e accesso</summary>
     <div class="lx-tools">
+      <div class="lx-imp">
+        <label class="lx-lab" for="nascita">Data di nascita (per l'età, il tummy time e il passaggio di fase; vale per tutti i telefoni)</label>
+        <input class="lx-in" id="nascita" type="date">
+        <button type="button" class="lx-btn" id="nascita-go">Salva la data</button>
+        <p class="lx-note" id="nascita-msg" role="status"></p>
+      </div>
       <a class="lx-btn" href="/api/events?format=csv" download="diario.csv">Scarica tutto in CSV</a>
       <div class="lx-imp">
         <label class="lx-lab" for="imp-file">Importa un CSV (colonne: Data, Ora, Evento, Pipi, Cacca, Latte, ml, Note)</label>
@@ -213,6 +277,20 @@
       <label class="lx-lab" for="f-grammi">Peso in grammi</label>
       <input class="lx-in" id="f-grammi" type="number" inputmode="numeric" min="500" max="20000" step="1" placeholder="es. 3450">
       <p class="lx-note" id="f-grammi-kg"></p>
+    </div>
+
+    <div data-ev="Tummy">
+      <div class="lx-row2">
+        <div><label class="lx-lab" for="f-tmin">Minuti</label><input class="lx-in" id="f-tmin" type="number" inputmode="numeric" min="0" max="120" step="1"></div>
+        <div><label class="lx-lab" for="f-tsec">Secondi</label><input class="lx-in" id="f-tsec" type="number" inputmode="numeric" min="0" max="59" step="1"></div>
+      </div>
+      <fieldset class="lx-seg"><legend>Com'è andata?</legend>
+        <label><input type="radio" name="reaz" value="" checked><span>Non so</span></label>
+        <label><input type="radio" name="reaz" value="sereno"><span>Sereno</span></label>
+        <label><input type="radio" name="reaz" value="protesta"><span>Protesta</span></label>
+        <label><input type="radio" name="reaz" value="stanco"><span>Stanco</span></label>
+      </fieldset>
+      <p class="lx-note">L'ora è quella di inizio. Solo da sveglio e sotto supervisione.</p>
     </div>
 
     <div data-ev="Altro">

@@ -7,9 +7,11 @@ const HEADERS = require('../../lib/headers');
 const HANDLERS = {
   events: require('../../api/events'),
   import: require('../../api/import'),
+  impostazioni: require('../../api/impostazioni'),
   pesi: require('../../api/pesi'),
   session: require('../../api/session'),
-  trofei: require('../../api/trofei')
+  trofei: require('../../api/trofei'),
+  tummy: require('../../api/tummy')
 };
 
 exports.handler = async event => {
