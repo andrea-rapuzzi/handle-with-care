@@ -297,23 +297,19 @@
 
   // Tummy time di oggi rispetto all'indicazione per l'età. Tono neutro: nessun colore d'allarme sotto il target.
   const etaMesi = now => Calcs.mesi(state.imp && state.imp.nascita, now.data);
+  // senza data di nascita (fase 2 scelta a mano) vale l'indicazione del primo mese
+  const targetOggi = now => Calcs.targetTummy(etaMesi(now) == null ? 1 : etaMesi(now));
   function renderTummyOggi(now) {
-    const G = Calcs.tummyGiorni(state.tummy, now.data, 1), fatti = G.oggi, m = etaMesi(now), tg = Calcs.targetTummy(m);
+    const G = Calcs.tummyGiorni(state.tummy, now.data, 1), fatti = G.oggi, m = etaMesi(now), tg = targetOggi(now);
     const corso = crono.secondi() / 60, tot = fatti + corso;
     $('last-tummy').textContent = crono.attivo() ? (crono.inPausa() ? 'in pausa' : 'in corso') + ' · tocca per vederlo'
       : fatti > 0 ? `oggi ${durata(fatti * 60)} · tocca per far partire il timer` : 'tocca per far partire il timer';
     const T = $('ob-tummy');
     T.style.setProperty('--bar', 'var(--c6)');
-    T.classList.toggle('lx-ok', tg != null && tot >= tg);
-    if (tg == null) {
-      $('ob-tummy-v').textContent = minTxt(tot);
-      bar('ob-tummy-bar', 0, 1, null);
-      $('ob-tummy-n').textContent = '';
-      return;
-    }
+    T.classList.toggle('lx-ok', tot >= tg);
     $('ob-tummy-v').textContent = `${int(tot)} / ${int(tg)} min`;
     bar('ob-tummy-bar', tot, tg, null);
-    const per = m < 1 ? 'il primo mese' : m >= 6 ? 'dai 6 mesi' : `${m === 1 ? '1 mese' : m + ' mesi'}`;
+    const per = m == null ? 'il primo mese (manca la data di nascita)' : m < 1 ? 'il primo mese' : m >= 6 ? 'dai 6 mesi' : `${m === 1 ? '1 mese' : m + ' mesi'}`;
     const manca = Math.ceil(tg - tot);
     $('ob-tummy-n').textContent = manca <= 0 ? 'Obiettivo raggiunto.'
       : `${manca === 1 ? 'Manca 1 minuto' : `Mancano ${int(manca)} minuti`} per arrivare ai ${int(tg)} indicati per ${per}, anche a piccole dosi.`;
@@ -432,7 +428,7 @@
   }
 
   function renderTummyDash() {
-    const now = adesso(), G = Calcs.tummyGiorni(state.tummy, now.data, 7), tg = Calcs.targetTummy(etaMesi(now));
+    const now = adesso(), G = Calcs.tummyGiorni(state.tummy, now.data, 7), tg = targetOggi(now);
     $('tt-media').textContent = G.media == null ? 'La media arriva dopo il primo giorno completo con una sessione.'
       : `In media ${durata(G.media * 60)} al giorno (${G.giorni_media === 1 ? 'un giorno completo' : G.giorni_media + ' giorni completi'}, oggi escluso).`;
     const rows = G.giorni.map(g => ({ data: g.data, min: Math.round(g.minuti) }));
