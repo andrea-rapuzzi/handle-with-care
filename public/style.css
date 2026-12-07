@@ -275,11 +275,14 @@ button,input,select{font:inherit;color:inherit}
 .lx-loading .lx-ava{animation:lx-pulse 1.2s ease-in-out infinite}
 .lx-loading .lx-n,.lx-loading .lx-act span[id],.lx-loading .lx-goal-v,.lx-loading .lx-goal-n,.lx-loading #ob-base,.lx-loading [data-b],.lx-loading #take,.lx-loading #tro-n,.lx-loading #tro-ultimo{color:transparent;border-radius:8px}
 .lx-loading .lx-n,.lx-loading .lx-goal-v{min-width:3ch;display:inline-block}.lx-loading .lx-goal-v{min-width:5ch}.lx-loading .lx-bar-m{display:none}
-.lx-sk,.lx-loading .lx-n,.lx-loading .lx-act span[id],.lx-loading .lx-goal-v,.lx-loading [data-b],.lx-loading .lx-ch,.lx-loading #rec{background:linear-gradient(90deg,var(--grid) 0%,var(--line) 50%,var(--grid) 100%) 0 0/200% 100%;animation:lx-shim 1.4s linear infinite}
-.lx-loading .lx-ch,.lx-loading #rec{min-height:160px;border-radius:12px}
+.lx-sk,.lx-loading .lx-n,.lx-loading .lx-act span[id],.lx-loading .lx-goal-v,.lx-loading [data-b],.lx-loading .lx-ch,.lx-loading #rec .lx-s,.lx-loading #tro-n,.lx-loading #tro-ultimo,.lx-loading #tt-media,.lx-loading #peso-trend,.lx-loading #eta,.lx-loading #fase-n,.lx-loading .lx-tro b,.lx-loading .lx-tro-q,.lx-loading .lx-tro-i{background:linear-gradient(90deg,var(--grid) 0%,var(--line) 50%,var(--grid) 100%) 0 0/200% 100%;animation:lx-shim 1.4s linear infinite}
+/* scheletri alti come i grafici veri (h in app.js), così all'arrivo dei dati non si sposta niente */
+.lx-loading .lx-ch{min-height:0;height:230px;border-radius:12px}.lx-loading #ch_cum{height:220px}.lx-loading #ch_tummy{height:200px}.lx-loading #heat{height:206px}
+.lx-loading #take{display:none}
+.lx-loading #rec .lx-s,.lx-loading #tro-n,.lx-loading #tro-ultimo,.lx-loading #tt-media,.lx-loading #peso-trend,.lx-loading #eta,.lx-loading #fase-n,.lx-loading .lx-tro b,.lx-loading .lx-tro-q{color:transparent;border-radius:8px;justify-self:start;align-self:flex-start}.lx-loading #rec .lx-s{min-width:9ch}.lx-loading .lx-tro b{min-width:6ch}.lx-loading #tro-n,.lx-loading #tro-ultimo{width:fit-content}.lx-loading .lx-tro-i{color:transparent;filter:none;opacity:1}
 @keyframes lx-pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 2px var(--sky),0 4px 10px rgba(28,167,224,.3)}50%{transform:scale(1.08);box-shadow:0 0 0 6px var(--sky),0 6px 18px rgba(28,167,224,.45)}}
 @keyframes lx-shim{to{background-position:-200% 0}}
-@media (prefers-reduced-motion:reduce){.lx-loading .lx-ava,.lx-sk,.lx-loading .lx-n,.lx-loading .lx-act span[id],.lx-loading .lx-goal-v,.lx-loading [data-b],.lx-loading .lx-ch,.lx-loading #rec{animation:none}}
+@media (prefers-reduced-motion:reduce){.lx-loading .lx-ava,.lx-sk,.lx-loading .lx-n,.lx-loading .lx-act span[id],.lx-loading .lx-goal-v,.lx-loading [data-b],.lx-loading .lx-ch,.lx-loading #rec .lx-s,.lx-loading #tro-n,.lx-loading #tro-ultimo,.lx-loading #tt-media,.lx-loading #peso-trend,.lx-loading #eta,.lx-loading #fase-n,.lx-loading .lx-tro b,.lx-loading .lx-tro-q,.lx-loading .lx-tro-i{animation:none}}
 
 /* Hover solo dove c'è un mouse: sul telefono resterebbe "attaccato" dopo il tocco */
 @media (hover:hover) and (pointer:fine){

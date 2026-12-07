@@ -11,7 +11,7 @@
   const n3 = new Intl.NumberFormat('it', { maximumFractionDigits: 3 });
   const kg = g => n3.format(g / 1000) + ' kg';
   const MET = { poppate: { label: 'poppate', c: 0, k: 'pop' }, ml: { label: 'ml', c: 0, k: 'pop' }, pipi: { label: 'pipì', c: 3, k: 'pann' }, cacca: { label: 'cacca', c: 4, k: 'pann' } };
-  const state = { metric: 'ml', data: null, pesi: [], tummy: [], imp: null, fase: 1, trofei: [], registrati: null, openDays: new Set(), shown: 3, tab: 'registra', editing: null, group: null };
+  const state = { metric: 'ml', data: null, pesi: [], tummy: [], imp: null, fase: 1, trofei: [], registrati: null, pronto: false, openDays: new Set(), shown: 3, tab: 'registra', editing: null, group: null };
   const $ = id => document.getElementById(id);
   // fase dell'ultima visita, per non far comparire e sparire il tummy time al primo caricamento
   try { if (localStorage.getItem('diario-fase') === '2') { state.fase = 2; $('app').classList.add('lx-f2'); } } catch (e) { /* va bene lo stesso */ }
@@ -365,6 +365,7 @@
   function renderDash() {
     const D = state.data;
     renderFase();
+    if (!state.pronto) return; // prima dei dati resta lo scheletro, senza dire "nessun dato"
     $('dash').hidden = !D;
     if (!D) { $('take').hidden = false; $('take').textContent = 'Ancora nessun dato: registra il primo evento.'; return; }
     if ($('p-dashboard').hidden) return;
@@ -448,7 +449,8 @@
     const L = state.trofei.filter(t => vis.has(t.cat)), ok = L.filter(t => t.ok);
     $('tro-n').textContent = `${ok.length} trofei su ${L.length}`;
     const ult = ok.slice().sort((a, b) => b.ordine - a.ordine)[0];
-    $('tro-ultimo').textContent = ult ? `L'ultimo: ${ult.nome}, ${dayLong(ult.data)}.` : 'Si sbloccano da soli, registrando.';
+    $('tro-ultimo').textContent = !state.pronto ? "L'ultimo: un trofeo qualsiasi, sabato 1 dicembre." // segnaposto lungo come quello vero
+      : ult ? `L'ultimo: ${ult.nome}, ${dayLong(ult.data)}.` : 'Si sbloccano da soli, registrando.';
     $('tro-n').closest('.lx-tro-sum').style.setProperty('--bar', 'var(--c3)');
     bar('tro-bar', ok.length, L.length || 1, null);
     const box = $('tro-list'); box.replaceChildren();
@@ -525,7 +527,7 @@
     const log = Calcs.fromEvents(evs);
     state.data = log.length ? Calcs.allFromLog(log, adesso().data) : null;
     $('foot').textContent = 'Aggiornato alle ' + new Date().toLocaleTimeString('it', { hour: '2-digit', minute: '2-digit' }) + '. Si aggiorna da solo ogni minuto.';
-    render(); caricato();
+    state.pronto = true; render(); caricato();
     registra();
   }
   // Scheletro e avatar che pulsa solo al primo caricamento: gli aggiornamenti di ogni minuto non fanno sfarfallare la pagina
@@ -837,6 +839,8 @@
     let tab = 'registra'; try { tab = localStorage.getItem('diario-tab') || tab; } catch (e) { /* idem */ }
     showTab(['dashboard', 'trofei'].includes(tab) ? tab : 'registra');
     crono.mostra();
+    // trofei tutti bloccati come scheletro: la scheda ha già la sua forma mentre arrivano i dati
+    if (!state.pronto) { state.trofei = calcolaTrofei(); renderTrofei(); }
     load(); clearInterval(timer); timer = setInterval(load, 60000);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('app').hidden) load(); });
