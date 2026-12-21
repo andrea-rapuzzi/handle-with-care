@@ -559,7 +559,18 @@
     if (state.group === 'Poppata' && radio('latte') === 'Artificiale') return Number($('f-ml').value) > 0;
     return true;
   }
-  function syncForm() { $('f-save').disabled = !canSave(); }
+  // Data e ora nel futuro (oltre 5 minuti): quasi sempre una voce di dopo mezzanotte rimasta sul giorno di oggi.
+  // Solo un avviso con la correzione a un tocco: non blocca il salvataggio.
+  function futuro() {
+    const d = $('f-data').value, o = $('f-ora').value;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d), h = /^(\d{2}):(\d{2})$/.exec(o);
+    $('f-futuro').hidden = !(m && h && Date.UTC(+m[1], m[2] - 1, +m[3], +h[1], +h[2]) / 60000 > adesso().ts + 5);
+  }
+  $('f-ieri').addEventListener('click', () => {
+    const d = new Date($('f-data').value + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1);
+    $('f-data').value = d.toISOString().slice(0, 10); syncForm();
+  });
+  function syncForm() { $('f-save').disabled = !canSave(); futuro(); }
 
   // Rotella dei ml: una tacca ogni 10 ml, il valore è quella sotto l'indicatore centrale.
   // Scorre in modo nativo (inerzia e aggancio con scroll-snap); il valore cambia solo quando la muove una persona,

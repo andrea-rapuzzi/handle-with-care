@@ -188,6 +188,8 @@ button,input,select{font:inherit;color:inherit}
 .lx-dlg .lx-lab{margin:16px 0 6px}
 .lx-dlg .lx-note{margin:8px 0 0}
 .lx-row2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px}
+.lx-futuro{margin:8px 0 0;font-size:.85rem;color:var(--fg)}
+.lx-futuro .lx-link{margin-top:0;color:var(--fg)}
 .lx-seg{border:0;padding:0;margin:16px 0 0;min-width:0;display:flex;flex-wrap:wrap;gap:8px}
 .lx-seg legend{padding:0;margin-bottom:6px;font-size:.85rem;color:var(--muted)}
 .lx-seg label{flex:1;min-width:3.6rem;position:relative}
